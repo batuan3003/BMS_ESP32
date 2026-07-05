@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BMS Dashboard - Firebase</title>
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <style>
+    /* ===== GIAO DIỆN GIỐNG NHƯ CŨ ===== */
+    *{box-sizing:border-box;}
+    body{margin:0;min-height:100vh;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(circle at top left,#17423a 0,#0b1015 34%,#08090d 100%);color:#f5f7fb;}
+    .app{width:min(480px,100%);margin:0 auto;padding:22px 14px 18px;}
+    .topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;}
+    .title{text-align:left;}
+    h2{color:#ffffff;margin:0;font-size:24px;line-height:1.15;}
+    .subtitle{color:#7df0c3;font-size:12px;font-weight:bold;letter-spacing:0.08em;margin-bottom:5px;}
+    .time{color:#d8d8e8;font-size:13px;line-height:1.35;padding:8px 10px;border:1px solid rgba(255,255,255,0.08);border-radius:8px;background:rgba(255,255,255,0.05);white-space:nowrap;}
+    .hero{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,0.08);border-radius:8px;background:linear-gradient(160deg,rgba(28,38,48,0.95),rgba(11,14,20,0.98));box-shadow:0 18px 42px rgba(0,0,0,0.35);padding:22px 14px 20px;text-align:center;}
+    .hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,255,153,0.12),transparent 45%,rgba(48,155,255,0.10));pointer-events:none;}
+    .circle{width:190px;height:190px;border-radius:50%;margin:4px auto 14px;background:conic-gradient(#25f4a2 0%, #222936 0%);display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 32px rgba(37,244,162,0.18);}
+    .circle::after{content:"";width:145px;height:145px;background:#0d1118;position:absolute;border-radius:50%;box-shadow:inset 0 0 18px rgba(0,0,0,0.55);}
+    #socValue{position:absolute;z-index:1;font-size:38px;font-weight:bold;}
+    .socLabel{color:#9aa7b6;font-size:12px;letter-spacing:0.12em;font-weight:bold;margin-top:8px;}
+    .status{display:inline-flex;align-items:center;justify-content:center;min-width:118px;min-height:32px;padding:8px 12px;border-radius:8px;color:#0b1410;background:#25f4a2;font-size:13px;font-weight:bold;margin-bottom:12px;}
+    .mah-box {background: rgba(37, 244, 162, 0.08);border: 1px solid rgba(37, 244, 162, 0.2);border-radius: 6px;padding: 8px 12px;margin: 4px auto 14px;width: fit-content;}
+    .mah-label {font-size: 10px;color: #7df0c3;letter-spacing: 0.05em;font-weight: bold;text-transform: uppercase;}
+    .mah-value {font-size: 18px;color: #ffffff;font-weight: bold;margin-top: 2px;}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px;}
+    .card{min-height:86px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);padding:14px;border-radius:8px;text-align:left;}
+    .label{font-size:11px;color:#9aa7b6;letter-spacing:0.08em;font-weight:bold;}
+    .value{font-size:24px;color:#ffffff;margin-top:10px;font-weight:bold;}
+    .chart-box {margin-top: 16px;background: rgba(255,255,255,0.04);border: 1px solid rgba(255,255,255,0.06);border-radius: 8px;padding: 16px 14px;text-align: left;}
+    .chart-title {font-size: 11px;color: #9aa7b6;letter-spacing: 0.08em;font-weight: bold;margin-bottom: 14px;text-transform: uppercase;}
+    .line-row {margin-bottom: 14px;}
+    .line-row:last-child {margin-bottom: 0;}
+    .line-meta {display: flex;justify-content: space-between;align-items: center;font-size: 11px;font-weight: bold;margin-bottom: 6px;}
+    .line-lbl {color: #9aa7b6;}
+    .line-val {color: #ffffff;}
+    .line-bg {width: 100%;height: 8px;background: rgba(255, 255, 255, 0.06);border-radius: 4px;overflow: hidden;border: 1px solid rgba(255,255,255,0.03);}
+    .line-fill {height: 100%;width: 0%;border-radius: 4px;transition: width 0.4s ease, background-color 0.4s ease;}
+    #line-soc { background: #25f4a2; }
+    #line-time { background: #3b82f6; }
+    #line-temp { background: #ff4757; }
+    #line-volt { background: #ffa500; }
+    .alert{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;background:#ff4757;color:#fff;padding:12px 20px;border-radius:8px;display:none;font-weight:bold;box-shadow:0 12px 28px rgba(255,71,87,0.38);animation:blink 1s infinite;}
+    @keyframes blink{50%{opacity:0.4;}}
+    .last-update{font-size:11px;color:#7aa0b0;margin-top:12px;text-align:center;}
+    @media(max-width:380px){.app{padding:16px 10px;}.topbar{display:block;}.time{display:inline-block;margin-top:10px;}.circle{width:172px;height:172px;}.circle::after{width:132px;height:132px;}#socValue{font-size:34px;}.value{font-size:21px;}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="title"><div class="subtitle">SMART BMS</div><h2>Battery Monitor</h2></div>
+    <div class="time" id="time">--:--:--</div>
+  </div>
+  <div class="alert" id="alertBox">⚠️ PIN YẾU</div>
+  <div class="hero">
+    <div class="circle" id="circle"><div id="socValue">0%</div></div>
+    <div class="socLabel">STATE OF CHARGE</div>
+    <div class="status" id="status">ĐANG ỔN ĐỊNH</div>
+    <div class="mah-box"><div class="mah-label">Dung lượng còn lại</div><div class="mah-value" id="mahRemain">0 mAh</div></div>
+    <div class="grid">
+      <div class="card"><div class="label">TIME REM</div><div class="value" id="timeRemValue">0</div></div>
+      <div class="card"><div class="label">TEMP</div><div class="value" id="temp">0</div></div>
+      <div class="card"><div class="label">VOLT</div><div class="value" id="voltage">0</div></div>
+      <div class="card"><div class="label">CURR</div><div class="value" id="current">0</div></div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">BIỂU ĐỒ TRẠNG THÁI PIN</div>
+      <div class="line-row"><div class="line-meta"><span class="line-lbl">Dung lượng (SOC)</span><span class="line-val" id="lbl-soc-val">0%</span></div><div class="line-bg"><div class="line-fill" id="line-soc"></div></div></div>
+      <div class="line-row"><div class="line-meta"><span class="line-lbl">Thời gian còn lại</span><span class="line-val" id="lbl-time-val">0 min</span></div><div class="line-bg"><div class="line-fill" id="line-time"></div></div></div>
+      <div class="line-row"><div class="line-meta"><span class="line-lbl">Nhiệt độ pin</span><span class="line-val" id="lbl-temp-val">0°C</span></div><div class="line-bg"><div class="line-fill" id="line-temp"></div></div></div>
+      <div class="line-row"><div class="line-meta"><span class="line-lbl">Điện áp</span><span class="line-val" id="lbl-volt-val">0V</span></div><div class="line-bg"><div class="line-fill" id="line-volt"></div></div></div>
+    </div>
+    <div class="last-update" id="lastUpdate">Đang kết nối Firebase...</div>
+  </div>
+</div>
+
+<script>
+  // ===== CẤU HÌNH FIREBASE =====
+  const firebaseConfig = {
+    apiKey: "PGPURpEpuJDWNwoLwoqBsDSEhe1igvALeaGVlZ7t",
+    authDomain: "bms-esp32-6576d.firebaseapp.com",
+    databaseURL: "https://bms-esp32-6576d-default-rtdb.firebaseio.com/",
+    projectId: "bms-esp32-6576d",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  // Hàm cập nhật giao diện
+  function updateUI(data) {
+    // Đọc dữ liệu từ node /BMS (đúng cấu trúc ESP32 gửi)
+    const soc = data.SOC || 0;
+    const volt = data.Voltage || 0;
+    const curr = data.Current || 0;          // mA
+    const temp = data.Temperature || 0;
+    const remMin = data.Time_Remaining || 0;
+    const remMah = data.Remaining_mAh || 0;
+    const timeStr = data.Time || "--:--:--";
+
+    // Cập nhật vòng tròn
+    const color = soc <= 10 ? "#ff4757" : (soc <= 20 ? "#ffb020" : "#25f4a2");
+    document.getElementById("circle").style.background = `conic-gradient(${color} ${soc}%, #222936 ${soc}%)`;
+    document.getElementById("socValue").textContent = soc.toFixed(1) + "%";
+
+    // Trạng thái
+    const statusEl = document.getElementById("status");
+    if (soc <= 10) {
+      statusEl.textContent = "NGUY HIỂM";
+      statusEl.style.background = "#ff4757";
+      statusEl.style.color = "#fff";
+    } else if (soc <= 20) {
+      statusEl.textContent = "PIN YẾU";
+      statusEl.style.background = "#ffb020";
+      statusEl.style.color = "#201400";
+    } else {
+      statusEl.textContent = "ĐANG ỔN ĐỊNH";
+      statusEl.style.background = "#25f4a2";
+      statusEl.style.color = "#0b1410";
+    }
+
+    // Cảnh báo
+    const alertBox = document.getElementById("alertBox");
+    if (soc <= 10) {
+      alertBox.style.display = "block";
+      alertBox.innerHTML = "🔴 PIN NGUY HIỂM!";
+    } else if (soc <= 20) {
+      alertBox.style.display = "block";
+      alertBox.innerHTML = "⚠️ Pin yếu!";
+    } else {
+      alertBox.style.display = "none";
+    }
+
+    // Thông số
+    document.getElementById("time").textContent = timeStr;
+    document.getElementById("mahRemain").textContent = remMah.toFixed(1) + " mAh";
+    document.getElementById("timeRemValue").textContent = remMin.toFixed(0) + " min";
+    document.getElementById("temp").innerHTML = temp.toFixed(1) + "&deg;C";
+    document.getElementById("voltage").textContent = volt.toFixed(2) + "V";
+    document.getElementById("current").textContent = curr.toFixed(2) + " mA";
+
+    // Thanh tiến trình - SOC
+    const socLine = document.getElementById("line-soc");
+    socLine.style.width = Math.min(100, soc) + "%";
+    document.getElementById("lbl-soc-val").textContent = soc.toFixed(1) + "%";
+    if (soc <= 10) socLine.style.background = "#ff4757";
+    else if (soc <= 20) socLine.style.background = "#ffb020";
+    else socLine.style.background = "#25f4a2";
+
+    // Thanh tiến trình - Thời gian còn lại (giả sử max 9999 phút)
+    const timeMax = 9999;
+    const timePercent = Math.min(100, (remMin / timeMax) * 100);
+    document.getElementById("line-time").style.width = timePercent + "%";
+    document.getElementById("lbl-time-val").textContent = remMin.toFixed(0) + " min";
+
+    // Nhiệt độ (giả sử max 80°C)
+    const tempPercent = Math.min(100, (temp / 80) * 100);
+    document.getElementById("line-temp").style.width = tempPercent + "%";
+    document.getElementById("lbl-temp-val").textContent = temp.toFixed(1) + "°C";
+
+    // Điện áp (giả sử max 5V)
+    const voltPercent = Math.min(100, (volt / 5.0) * 100);
+    document.getElementById("line-volt").style.width = voltPercent + "%";
+    document.getElementById("lbl-volt-val").textContent = volt.toFixed(2) + "V";
+
+    // Cập nhật thời gian lấy dữ liệu
+    const now = new Date();
+    document.getElementById("lastUpdate").textContent = "Cập nhật lần cuối: " + now.toLocaleString();
+  }
+
+  // Lắng nghe dữ liệu tại node /BMS
+  const bmsRef = db.ref("/BMS");
+  bmsRef.on("value", (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      updateUI(data);
+    } else {
+      document.getElementById("lastUpdate").textContent = "⏳ Chưa có dữ liệu từ ESP32.";
+    }
+  }, (error) => {
+    console.error("Firebase read error: ", error);
+    document.getElementById("lastUpdate").textContent = "❌ Lỗi kết nối Firebase: " + error.message;
+  });
+
+  console.log("Dashboard đang kết nối Firebase...");
+</script>
+</body>
+</html>
